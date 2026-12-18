@@ -1,0 +1,627 @@
+/* ==========================================
+   播放器页面样式 - 三栏布局
+   ========================================== */
+
+/* 播放器页面盒子加宽 */
+.player-box {
+    width: 115rem !important;
+}
+
+/* 退出登录链接 */
+.logout-link {
+    font-size: 1.2rem;
+    font-weight: normal;
+    color: #bbb;
+    text-decoration: none;
+    margin-left: 1.5rem;
+    transition: color 0.15s;
+}
+.logout-link:hover {
+    color: #e88;
+}
+
+/* 中间播放器面板 */
+#playerRight {
+    justify-content: flex-start;
+    padding: 0 2rem;
+    overflow-y: auto;
+    width: auto;
+    flex: 1;
+    min-width: 0;
+}
+
+/* 左侧装饰图稍窄 */
+.player-box .left {
+    width: 25rem;
+    flex-shrink: 0;
+}
+
+/* ---------- 拖拽分隔条 ---------- */
+.resize-handle {
+    width: 0.5rem;
+    cursor: col-resize;
+    background: transparent;
+    transition: background 0.2s;
+    flex-shrink: 0;
+    position: relative;
+    z-index: 10;
+}
+
+.resize-handle:hover,
+.resize-handle.active {
+    background: rgba(144, 129, 241, 0.4);
+}
+
+.resize-handle::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 0.2rem;
+    height: 3rem;
+    border-radius: 0.1rem;
+    background: rgba(144, 129, 241, 0.3);
+    transition: background 0.2s;
+}
+
+.resize-handle:hover::after,
+.resize-handle.active::after {
+    background: rgba(144, 129, 241, 0.7);
+}
+
+/* 右侧聊天面板 */
+.chat-panel {
+    width: 28rem;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    border-left: 1px solid rgba(144, 129, 241, 0.15);
+    background: rgba(255, 255, 255, 0.3);
+    overflow: hidden;
+}
+
+/* ---------- 封面 ---------- */
+.cover-wrap {
+    width: 13rem;
+    height: 13rem;
+    border-radius: 0.8rem;
+    overflow: hidden;
+    margin-top: 2.5rem;
+    box-shadow: 0 0 1.5rem rgba(144, 129, 241, 0.3);
+    flex-shrink: 0;
+}
+
+.cover-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.cover-placeholder {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 5rem;
+    background: linear-gradient(135deg, #e0c3fc 0%, #8ec5fc 100%);
+    color: #fff;
+}
+
+/* ---------- 歌曲信息 ---------- */
+.track-info {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-top: 1.2rem;
+    width: 100%;
+}
+
+.track-title {
+    font-size: 1.6rem;
+    color: rgb(144, 129, 241);
+    font-weight: bold;
+    max-width: 90%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.track-artist {
+    font-size: 1.2rem;
+    color: #999;
+    margin-top: 0.3rem;
+    max-width: 90%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ---------- 进度条 ---------- */
+.progress-wrap {
+    display: flex;
+    align-items: center;
+    width: 90%;
+    margin-top: 1.5rem;
+    gap: 1rem;
+}
+
+.time {
+    font-size: 1.1rem;
+    color: #aaa;
+    min-width: 4rem;
+    text-align: center;
+    font-family: monospace;
+}
+
+.progress-bar {
+    flex: 1;
+    height: 0.5rem;
+    background: #ddd;
+    border-radius: 0.25rem;
+    cursor: pointer;
+    position: relative;
+}
+
+.progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #e0c3fc, #8ec5fc);
+    border-radius: 0.25rem;
+    width: 0%;
+    transition: width 0.1s linear;
+}
+
+/* ---------- 控制按钮 ---------- */
+.controls {
+    display: flex;
+    align-items: center;
+    gap: 2.5rem;
+    margin-top: 1.5rem;
+}
+
+.ctrl-btn {
+    background: none;
+    border: none;
+    font-size: 2rem;
+    cursor: pointer;
+    color: rgb(144, 129, 241);
+    transition: transform 0.15s, color 0.15s;
+    padding: 0.5rem;
+}
+
+.ctrl-btn:hover {
+    transform: scale(1.15);
+    color: #8ec5fc;
+}
+
+.ctrl-play {
+    font-size: 3rem;
+    background: linear-gradient(135deg, #e0c3fc, #8ec5fc);
+    color: #fff;
+    border-radius: 50%;
+    width: 5rem;
+    height: 5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0.2rem 1rem rgba(144, 129, 241, 0.35);
+}
+
+.ctrl-play:hover {
+    transform: scale(1.08);
+    color: #fff;
+    box-shadow: 0 0.3rem 1.5rem rgba(144, 129, 241, 0.5);
+}
+
+/* ---------- 播放模式 & 音量 ---------- */
+.extra-controls {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-top: 1.2rem;
+    width: 85%;
+    justify-content: center;
+}
+
+.mode-btn {
+    font-size: 1.6rem;
+}
+
+.mode-label {
+    font-size: 1.2rem;
+    color: #999;
+    margin-right: 1.5rem;
+    min-width: 6rem;
+}
+
+.volume-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.vol-icon {
+    font-size: 1.4rem;
+    cursor: pointer;
+}
+
+.vol-slider {
+    width: 8rem;
+    height: 0.4rem;
+    -webkit-appearance: none;
+    appearance: none;
+    background: #ddd;
+    border-radius: 0.2rem;
+    outline: none;
+    cursor: pointer;
+}
+
+.vol-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 1.2rem;
+    height: 1.2rem;
+    border-radius: 50%;
+    background: rgb(144, 129, 241);
+    cursor: pointer;
+}
+
+.vol-slider::-moz-range-thumb {
+    width: 1.2rem;
+    height: 1.2rem;
+    border-radius: 50%;
+    background: rgb(144, 129, 241);
+    cursor: pointer;
+    border: none;
+}
+
+/* ---------- 添加按钮 ---------- */
+.add-btn {
+    width: 70%;
+    height: 3.8rem;
+    margin-top: 1.5rem;
+    color: rgb(144, 129, 241);
+    background: transparent;
+    border: 1.5px dashed rgb(144, 129, 241);
+    border-radius: 0.5rem;
+    font-size: 1.4rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    flex-shrink: 0;
+}
+
+.add-btn:hover {
+    background: rgba(144, 129, 241, 0.08);
+    border-style: solid;
+}
+
+/* ---------- 播放列表 ---------- */
+.playlist-wrap {
+    width: 90%;
+    margin-top: 1.2rem;
+    margin-bottom: 2rem;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.playlist-header {
+    font-size: 1.3rem;
+    color: rgb(144, 129, 241);
+    font-weight: bold;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid rgba(144, 129, 241, 0.3);
+    flex-shrink: 0;
+}
+
+.playlist {
+    list-style: none;
+    overflow-y: auto;
+    flex: 1;
+    min-height: 0;
+}
+
+.playlist::-webkit-scrollbar {
+    width: 0.4rem;
+}
+
+.playlist::-webkit-scrollbar-thumb {
+    background: rgba(144, 129, 241, 0.3);
+    border-radius: 0.2rem;
+}
+
+.pl-item {
+    display: flex;
+    align-items: center;
+    padding: 0.8rem 0.5rem;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.04);
+    cursor: pointer;
+    transition: background 0.15s;
+    font-size: 1.2rem;
+}
+
+.pl-item:hover {
+    background: rgba(144, 129, 241, 0.06);
+}
+
+.pl-item.active {
+    background: rgba(144, 129, 241, 0.12);
+    border-radius: 0.3rem;
+}
+
+.pl-item.active .pl-name {
+    color: rgb(144, 129, 241);
+    font-weight: bold;
+}
+
+.pl-index {
+    width: 2.5rem;
+    color: #bbb;
+    text-align: center;
+    flex-shrink: 0;
+}
+
+.pl-item.active .pl-index {
+    color: rgb(144, 129, 241);
+}
+
+.pl-name {
+    flex: 1;
+    color: #555;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pl-artist {
+    width: 8rem;
+    color: #bbb;
+    font-size: 1.1rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: right;
+    margin-right: 0.5rem;
+}
+
+/* ---------- 列表操作按钮 ---------- */
+.pl-menu-btn {
+    color: #ccc;
+    font-size: 1.6rem;
+    padding: 0.2rem 0.6rem;
+    cursor: pointer;
+    flex-shrink: 0;
+    border-radius: 0.3rem;
+    transition: all 0.15s;
+    line-height: 1;
+    user-select: none;
+}
+
+.pl-menu-btn:hover {
+    color: #fff;
+    background: rgb(144, 129, 241);
+}
+
+/* 下一首播放标记 */
+.pl-badge {
+    font-size: 1rem;
+    color: #fff;
+    background: #8ec5fc;
+    padding: 0.15rem 0.5rem;
+    border-radius: 0.3rem;
+    flex-shrink: 0;
+    margin-right: 0.4rem;
+}
+
+/* ---------- 右键菜单 ---------- */
+.ctx-menu {
+    position: fixed;
+    background: #fff;
+    border-radius: 0.6rem;
+    box-shadow: 0 0.4rem 1.5rem rgba(0,0,0,0.15);
+    z-index: 999;
+    min-width: 14rem;
+    overflow: hidden;
+    padding: 0.4rem 0;
+}
+
+.ctx-item {
+    padding: 0.9rem 1.6rem;
+    font-size: 1.3rem;
+    color: #555;
+    cursor: pointer;
+    transition: background 0.12s;
+    white-space: nowrap;
+}
+
+.ctx-item:hover {
+    background: rgba(144, 129, 241, 0.08);
+    color: rgb(144, 129, 241);
+}
+
+.ctx-danger {
+    color: #e88;
+}
+
+.ctx-danger:hover {
+    background: rgba(238, 136, 136, 0.08);
+    color: #e55;
+}
+
+.playlist-empty {
+    text-align: center;
+    color: #ccc;
+    font-size: 1.3rem;
+    padding: 3rem 0;
+    flex-shrink: 0;
+}
+
+/* ---------- 聊天室（独立右侧面板）---------- */
+.chat-panel .chat-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 1.4rem;
+    font-size: 1.4rem;
+    color: rgb(144, 129, 241);
+    font-weight: bold;
+    cursor: pointer;
+    user-select: none;
+    flex-shrink: 0;
+    border-bottom: 1px solid rgba(144, 129, 241, 0.12);
+}
+
+.chat-panel .chat-header:hover {
+    background: rgba(144, 129, 241, 0.04);
+}
+
+.chat-toggle {
+    font-size: 1rem;
+    color: #bbb;
+}
+
+.chat-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+
+.chat-msgs {
+    flex: 1;
+    overflow-y: auto;
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.chat-msgs::-webkit-scrollbar {
+    width: 0.4rem;
+}
+
+.chat-msgs::-webkit-scrollbar-thumb {
+    background: rgba(144, 129, 241, 0.25);
+    border-radius: 0.2rem;
+}
+
+.chat-empty {
+    text-align: center;
+    color: #ccc;
+    font-size: 1.2rem;
+    padding: 2rem 0;
+}
+
+.chat-msg {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    padding: 0.4rem 0;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.03);
+}
+
+.chat-user {
+    font-size: 1.15rem;
+    color: rgb(144, 129, 241);
+    font-weight: bold;
+    flex-shrink: 0;
+}
+
+.chat-user::after {
+    content: ':';
+    color: #ccc;
+}
+
+.chat-text {
+    font-size: 1.15rem;
+    color: #555;
+    word-break: break-word;
+    flex: 1;
+    min-width: 0;
+}
+
+.chat-time {
+    font-size: 0.95rem;
+    color: #ccc;
+    flex-shrink: 0;
+    margin-left: auto;
+}
+
+.chat-input-row {
+    display: flex;
+    border-top: 1px solid rgba(0, 0, 0, 0.06);
+    padding: 0.7rem;
+    gap: 0.5rem;
+    flex-shrink: 0;
+}
+
+.chat-input {
+    flex: 1;
+    min-width: 0;
+    height: 3.2rem;
+    padding: 0 0.8rem;
+    font-size: 1.15rem;
+    border: 1px solid rgba(144, 129, 241, 0.3);
+    border-radius: 0.4rem;
+    outline: none;
+    color: #555;
+    background: #fff;
+}
+
+.chat-input:focus {
+    border-color: rgb(144, 129, 241);
+}
+
+.chat-send-btn {
+    height: 3.2rem;
+    padding: 0 1.2rem;
+    font-size: 1.15rem;
+    color: #fff;
+    background: linear-gradient(120deg, #e0c3fc, #8ec5fc);
+    border: none;
+    border-radius: 0.4rem;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: opacity 0.15s;
+}
+
+.chat-send-btn:hover {
+    opacity: 0.85;
+}
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 768px) {
+    .player-box {
+        width: 95vw !important;
+        height: auto;
+        flex-direction: column;
+        margin: 2rem auto;
+    }
+
+    .player-box .left {
+        width: 100% !important;
+        height: 10rem;
+    }
+
+    .player-box .right {
+        width: 100%;
+        flex: none;
+        padding: 0 2rem 2rem;
+    }
+
+    .chat-panel {
+        width: 100%;
+        flex: none;
+        height: 30rem;
+        border-left: none;
+        border-top: 1px solid rgba(144, 129, 241, 0.15);
+    }
+
+    .cover-wrap {
+        width: 10rem;
+        height: 10rem;
+    }
+}

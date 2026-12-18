@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="css/index.css">
+    <title>登录界面</title>
+</head>
+
+<body>
+    <div class="box">
+        <div class="left"></div>
+        <div class="right">
+            <!-- 返回按钮 -->
+            <span class="back-btn" id="topBackBtn" style="display:none;">← 返回登录</span>
+            <h4 id="formTitle">登 录</h4>
+            <form id="mainForm" action="">
+                <div id="inputArea"></div>
+                <div id="codeDisplay" class="code-display" style="display:none;"></div>
+                <input class="submit" type="submit" id="submitBtn" value="Login">
+            </form>
+            <div role="status" id="message" class="msg"></div>
+            <div class="fn" id="linkArea"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentMode = 'login';
+        let codeTimer;
+        const byId = id => document.getElementById(id);
+        const showMsg = (text, color = '#b32943') => {
+            byId('message').textContent = text;
+            byId('message').style.color = color;
+        };
+
+        async function post(endpoint, body) {
+            const res = await fetch('/api/' + endpoint, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) throw Error(data.message || '请求失败');
+            return data;
+        }
+
+        async function sendCode() {
+            const input = byId('regEmail');
+            if (!input.reportValidity()) return;
+            const button = byId('sendCodeBtn');
+            button.disabled = true;
+            byId('codeDisplay').style.display = 'none';
+            showMsg('正在发送验证码…', '#554982');
+            try {
+                const data = await post('send-code', { email: input.value.trim(), purpose: currentMode });
+                if (!button.isConnected) return;
+                if (data.localCode) {
+                    byId('codeDisplay').textContent = '本地测试验证码：' + data.localCode + '（10 分钟有效）';
+                    byId('codeDisplay').style.display = 'block';
+                    showMsg('本地测试模式，不会发送邮件', '#554982');
+                } else {
+                    showMsg('请查收邮件，验证码 10 分钟内有效', 'green');
+                }
+                const deadline = Date.now() + 60000;
+                function tick() {
+                    const seconds = Math.ceil((deadline - Date.now()) / 1000);
+                    byId('codeTimer').textContent = seconds > 0 ? seconds + 's' : '';
+                    if (seconds <= 0) {
+                        clearInterval(codeTimer);
+                        button.disabled = false;
+                    }
+                }
+                codeTimer = setInterval(tick, 1000);
+                tick();
+            } catch (err) {
+                if (button.isConnected) showMsg(err.message);
+                button.disabled = false;
+            }
+        }
+
+        var modeConfig = {
+            login: {
+                title: '登 录',
+                btnText: '登录',
+                showBack: false,
+                inputs: [
+                    { type: 'text', placeholder: '用户名', id: 'loginUser' },
+                    { type: 'password', placeholder: '密码', id: 'loginPass' }
+                ],
+                links: '<a href="javascript:;" id="toRegister">注册账号</a>' +
+                    '<a href="javascript:;" id="toRecover">找回密码</a>'
+            },
+            register: {
+                title: '注 册',
+                btnText: '注册',
+                showBack: true,
+                inputs: [
+                    { type: 'text', placeholder: '用户名（3-16位）', id: 'regUser' },
+                    { type: 'password', placeholder: '密码（至少6位）', id: 'regPass' },
+                    { type: 'password', placeholder: '确认密码', id: 'regPass2' },
+                    { type: 'email', placeholder: '邮箱', id: 'regEmail', hasSendBtn: true },
+                    { type: 'text', placeholder: '验证码', id: 'regCode' }
+                ],
+                links: '<a href="javascript:;" id="toLogin">已有账号？去登录</a>'
+            },
+            recover: {
+                title: '找回密码',
+                btnText: '重置密码',
+                showBack: false,
+                inputs: [
+                    { type: 'text', placeholder: '请输入用户名', id: 'recUser' },
+                    { type: 'password', placeholder: '请输入新密码（至少6位）', id: 'recNewPass' },
+                    { type: 'email', placeholder: '注册时的邮箱', id: 'regEmail', hasSendBtn: true },
+                    { type: 'text', placeholder: '验证码', id: 'regCode' }
+                ],
+                links: '<a href="javascript:;" id="toLoginFromRec">返回登录</a>'
+            }
+        };
+
+        function renderMode(mode) {
+            clearInterval(codeTimer);
+            currentMode = mode;
+            var cfg = modeConfig[mode];
+
+            document.getElementById('formTitle').innerText = cfg.title;
+            document.getElementById('submitBtn').value = cfg.btnText;
+            document.getElementById('linkArea').innerHTML = cfg.links;
+            document.getElementById('message').innerText = '';
+
+            // 返回按钮
+            var backBtn = document.getElementById('topBackBtn');
+            if (cfg.showBack) {
+                backBtn.style.display = 'block';
+            } else {
+                backBtn.style.display = 'none';
+            }
+
+            // 隐藏验证码显示区（非注册模式）
+            var codeDisplay = document.getElementById('codeDisplay');
+            if (codeDisplay) {
+                codeDisplay.style.display = 'none';
+            }
+
+            // 输入框
+            var html = '';
+            cfg.inputs.forEach(function (inp) {
+                if (inp.hasSendBtn) {
+                    // 邮箱行：输入框 + 发送验证码按钮 + 倒计时，同一行
+                    html += '<div class="email-row">' +
+                        '<input class="acc email-acc" type="' + inp.type + '" placeholder="' + inp.placeholder + '" id="' + inp.id + '" autocomplete="off" required>' +
+                        '<button type="button" class="send-code-btn" id="sendCodeBtn">发送验证码</button>' +
+                        '<span class="code-timer" id="codeTimer"></span>' +
+                        '</div>';
+                } else {
+                    html += '<input class="acc" type="' + inp.type + '" placeholder="' + inp.placeholder + '" id="' + inp.id + '" autocomplete="off" required>';
+                }
+            });
+            document.getElementById('inputArea').innerHTML = html;
+
+            if (mode !== 'login') byId('sendCodeBtn').onclick = sendCode;
+            bindLinks();
+        }
+
+        function bindLinks() {
+            var toRegister = document.getElementById('toRegister');
+            var toRecover = document.getElementById('toRecover');
+            var toLogin = document.getElementById('toLogin');
+            var toLoginFromRec = document.getElementById('toLoginFromRec');
+            if (toRegister) toRegister.onclick = function () { renderMode('register'); };
+            if (toRecover) toRecover.onclick = function () { renderMode('recover'); };
+            if (toLogin) toLogin.onclick = function () { renderMode('login'); };
+            if (toLoginFromRec) toLoginFromRec.onclick = function () { renderMode('login'); };
+        }
+
+        // 顶部返回按钮
+        document.getElementById('topBackBtn').addEventListener('click', function () {
+            renderMode('login');
+        });
+
+        byId('mainForm').addEventListener('submit', async event => {
+            event.preventDefault();
+            const mode = currentMode;
+            const body = {};
+            if (mode === 'login') {
+                body.username = byId('loginUser').value.trim();
+                body.password = byId('loginPass').value;
+            } else {
+                body.email = byId('regEmail').value.trim();
+                body.code = byId('regCode').value.trim();
+                if (mode === 'register') {
+                    body.username = byId('regUser').value.trim();
+                    body.password = byId('regPass').value;
+                    if (body.password !== byId('regPass2').value) return showMsg('两次密码输入不一致');
+                } else {
+                    body.username = byId('recUser').value.trim();
+                    body.newPassword = byId('recNewPass').value;
+                }
+            }
+            byId('submitBtn').disabled = true;
+            try {
+                await post(mode, body);
+                if (mode === 'recover') {
+                    renderMode('login');
+                    showMsg('密码已重置，请使用新密码登录', 'green');
+                } else {
+                    location.replace('/player.html');
+                }
+            } catch (err) {
+                if (currentMode === mode) showMsg(err.message);
+            } finally {
+                byId('submitBtn').disabled = false;
+            }
+        });
+
+        renderMode('login');
+        localStorage.removeItem('loginToken');
+        fetch('/api/session').then(res => {
+            if (res.ok) location.replace('/player.html');
+        }).catch(() => showMsg('无法连接服务，请通过启动窗口中的网址访问'));
+    </script>
+</body>
+</html>

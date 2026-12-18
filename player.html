@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="css/index.css">
+    <link rel="stylesheet" href="css/player.css">
+    <title>音乐播放器</title>
+</head>
+
+<body>
+    <div class="box player-box" id="playerBox">
+        <div class="left" id="leftPanel"></div>
+        <div class="resize-handle" id="handle1" data-panel="left"></div>
+        <div class="right" id="playerRight">
+            <h4>音乐播放器
+                <a href="javascript:;" id="logoutBtn" class="logout-link">退出登录</a>
+            </h4>
+
+            <!-- 封面 -->
+            <div class="cover-wrap">
+                <img id="coverImg" class="cover-img" src="" alt="封面" style="display:none;">
+                <div id="coverPh" class="cover-placeholder">🎵</div>
+            </div>
+
+            <!-- 歌曲信息 -->
+            <div class="track-info">
+                <span id="trackTitle" class="track-title">未在播放</span>
+                <span id="trackArtist" class="track-artist"></span>
+            </div>
+
+            <!-- 进度条 -->
+            <div class="progress-wrap">
+                <span id="curTime" class="time">00:00</span>
+                <div class="progress-bar" id="progressBar">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+                <span id="durTime" class="time">00:00</span>
+            </div>
+
+            <!-- 控制按钮 -->
+            <div class="controls">
+                <button class="ctrl-btn" id="btnPrev" title="上一首">⏮</button>
+                <button class="ctrl-btn ctrl-play" id="btnPlay" title="播放/暂停">▶</button>
+                <button class="ctrl-btn" id="btnNext" title="下一首">⏭</button>
+            </div>
+
+            <!-- 播放模式 & 音量 -->
+            <div class="extra-controls">
+                <button class="ctrl-btn mode-btn" id="btnMode" title="切换播放模式">➡️</button>
+                <span class="mode-label" id="modeLabel">顺序播放</span>
+                <div class="volume-wrap">
+                    <span class="vol-icon">🔊</span>
+                    <input type="range" class="vol-slider" id="volSlider" min="0" max="100" value="80">
+                </div>
+            </div>
+
+            <!-- 添加音乐 -->
+            <button class="add-btn" id="btnAdd">+ 添加音乐</button>
+            <input type="file" id="fileInput" accept="audio/*" multiple style="display:none;">
+
+            <!-- 播放列表 -->
+            <div class="playlist-wrap">
+                <div class="playlist-header">播放列表 <span id="trackCount"></span></div>
+                <ul class="playlist" id="playlist"></ul>
+                <div class="playlist-empty" id="playlistEmpty">暂无歌曲</div>
+            </div>
+        </div>
+
+        <div class="resize-handle" id="handle2" data-panel="chat"></div>
+
+        <!-- 聊天室（独立面板） -->
+        <div class="chat-panel" id="chatPanel">
+            <div class="chat-header" id="chatHeader">
+                💬 聊天室
+                <span class="chat-toggle" id="chatToggle">▼</span>
+            </div>
+            <div class="chat-body" id="chatBody">
+                <div class="chat-msgs" id="chatMsgs">
+                    <div class="chat-empty">暂无消息，来说点什么吧</div>
+                </div>
+                <div class="chat-input-row">
+                    <input class="chat-input" id="chatInput" placeholder="输入消息..." maxlength="500">
+                    <button class="chat-send-btn" id="chatSendBtn">发送</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 隐藏 audio -->
+    <audio id="audio"></audio>
+
+    <!-- 右键菜单 -->
+    <div class="ctx-menu" id="ctxMenu" style="display:none;">
+        <div class="ctx-item" data-action="play">▶ 立即播放</div>
+        <div class="ctx-item" data-action="next">⏭ 下一首播放</div>
+        <div class="ctx-item ctx-danger" data-action="remove">✕ 从列表删除</div>
+    </div>
+
+    <script src="/jsmediatags.min.js">
+    </script>
+
+    <script>
+        (async function () {
+            // ==================== DOM ====================
+            var audio = document.getElementById('audio');
+            var leftPanel = document.getElementById('leftPanel');
+            var playerRight = document.getElementById('playerRight');
+            var chatPanel = document.getElementById('chatPanel');
+            var playlistEl = document.getElementById('playlist');
+            var playlistEmpty = document.getElementById('playlistEmpty');
+            var trackCount = document.getElementById('trackCount');
+            var coverImg = document.getElementById('coverImg');
+            var coverPh = document.getElementById('coverPh');
+            var trackTitle = document.getElementById('trackTitle');
+            var trackArtist = document.getElementById('trackArtist');
+            var progressFill = document.getElementById('progressFill');
+            var progressBar = document.getElementById('progressBar');
+            var curTimeEl = document.getElementById('curTime');
+            var durTimeEl = document.getElementById('durTime');
+            var btnPlay = document.getElementById('btnPlay');
+            var btnMode = document.getElementById('btnMode');
+            var modeLabel = document.getElementById('modeLabel');
+            var volSlider = document.getElementById('volSlider');
+            var fileInput = document.getElementById('fileInput');
+            var ctxMenu = document.getElementById('ctxMenu');
+
+            // ==================== 状态 ====================
+            var playlist = [];
+            var currentIndex = -1;
+            var playMode = 'sequential';
+            var isPlaying = false;
+            var ctxTargetIndex = -1; // 右键菜单目标索引
+
+            var modeConfig = {
+                'sequential': { icon: '➡️', label: '顺序播放', next: seqNext },
+                'loop-all': { icon: '🔁', label: '列表循环', next: loopAllNext },
+                'loop-one': { icon: '🔂', label: '单曲循环', next: loopOneNext },
+                'shuffle': { icon: '🔀', label: '随机播放', next: shuffleNext },
+            };
+
+            // ==================== 登录检查 ====================
+            async function api(url, options) {
+                const response = await fetch(url, options);
+                if (response.status === 401) {
+                    location.replace('/');
+                    throw Error('请重新登录');
+                }
+                const data = await response.json();
+                if (!response.ok || data.success === false) throw Error(data.message || data.error || '请求失败');
+                return data;
+            }
+
+            try {
+                const data = await api('/api/tracks');
+                playlist = data.defaults.concat(data.tracks);
+                renderPlaylist();
+            } catch (err) {
+                trackArtist.innerText = '曲库加载失败：' + err.message;
+            }
+
+            function saveCurrentPos() {
+                sessionStorage.setItem('lastPlayIndex', currentIndex);
+                sessionStorage.setItem('lastPlayTime', audio.currentTime || 0);
+            }
+
+            // ==================== Blob 缓存（默认文件回退用） ====================
+            var blobCache = {};
+
+            // ==================== 播放逻辑 ====================
+            function playTrack(index) {
+                if (index < 0 || index >= playlist.length) return;
+                currentIndex = index;
+                var t = playlist[index];
+
+                // 如果已有缓存的 blob URL，直接用
+                if (blobCache[t.id]) {
+                    t.url = blobCache[t.id];
+                }
+
+                audio.src = t.url;
+                audio.load();
+                trackTitle.innerText = t.name;
+                trackArtist.innerText = t.artist || '';
+                showCover(t.coverUrl);
+                highlightCurrent();
+                saveCurrentPos();
+                audio.play().then(function () {
+                    // 播放成功，UI 由 'play' 事件更新
+                }).catch(function (err) {
+                    if (err.name === 'NotAllowedError') {
+                        btnPlay.innerText = '▶';
+                        isPlaying = false;
+                        trackArtist.innerText = '点击 ▶ 开始播放';
+                    } else {
+                        btnPlay.innerText = '▶';
+                        isPlaying = false;
+                        trackArtist.innerText = '播放失败: ' + (err.message || '未知错误');
+                    }
+                });
+            }
+
+            // 用 fetch+blob 方式重试播放（绕过浏览器对直接 URL 的限制）
+            function retryWithBlob(track) {
+                trackArtist.innerText = '正在加载文件...';
+                fetch(track.url)
+                    .then(function (res) {
+                        if (!res.ok) throw new Error('文件未找到 (HTTP ' + res.status + ')');
+                        return res.blob();
+                    })
+                    .then(function (blob) {
+                        var blobUrl = URL.createObjectURL(blob);
+                        blobCache[track.id] = blobUrl;
+                        track.url = blobUrl;
+                        audio.src = blobUrl;
+                        trackArtist.innerText = track.artist || '';
+                        return audio.play();
+                    })
+                    .catch(function (err) {
+                        btnPlay.innerText = '▶';
+                        isPlaying = false;
+                        trackArtist.innerText = '加载失败: ' + (err.message || '文件不存在');
+                    });
+            }
+
+            function togglePlay() {
+                if (playlist.length === 0) return;
+                if (currentIndex === -1) {
+                    playTrack(0);
+                } else if (audio.paused) {
+                    audio.play().catch(function () { });
+                } else {
+                    audio.pause();
+                }
+            }
+
+            function playNext() {
+                if (playlist.length === 0) return;
+                var fn = modeConfig[playMode].next;
+                var next = fn();
+                if (next !== null) playTrack(next);
+            }
+
+            function playPrev() {
+                if (playlist.length === 0 || currentIndex === -1) return;
+                if (audio.currentTime > 3) {
+                    audio.currentTime = 0;
+                    audio.play().catch(function () { });
+                } else {
+                    var prev = currentIndex - 1;
+                    if (prev < 0) prev = playlist.length - 1;
+                    playTrack(prev);
+                }
+            }
+
+            function seqNext() {
+                var n = currentIndex + 1;
+                return n < playlist.length ? n : null;
+            }
+            function loopAllNext() {
+                return (currentIndex + 1) % playlist.length;
+            }
+            function loopOneNext() {
+                return currentIndex;
+            }
+            function shuffleNext() {
+                if (playlist.length <= 1) return 0;
+                var r;
+                do { r = Math.floor(Math.random() * playlist.length); }
+                while (r === currentIndex && playlist.length > 1);
+                return r;
+            }
+
+            function cyclePlayMode() {
+                var modes = ['sequential', 'loop-all', 'loop-one', 'shuffle'];
+                var idx = modes.indexOf(playMode);
+                playMode = modes[(idx + 1) % modes.length];
+                btnMode.innerText = modeConfig[playMode].icon;
+                modeLabel.innerText = modeConfig[playMode].label;
+            }
+
+            // ==================== 封面 ====================
+            function showCover(url) {
+                if (url) {
+                    coverImg.src = url;
+                    coverImg.style.display = 'block';
+                    coverPh.style.display = 'none';
+                } else {
+                    coverImg.style.display = 'none';
+                    coverPh.style.display = 'flex';
+                }
+            }
+
+            // ==================== 进度条 ====================
+            function updateProgress() {
+                if (!audio.duration || isNaN(audio.duration)) return;
+                progressFill.style.width = (audio.currentTime / audio.duration * 100) + '%';
+                curTimeEl.innerText = fmtTime(audio.currentTime);
+            }
+
+            progressBar.addEventListener('click', function (e) {
+                if (!audio.duration || isNaN(audio.duration)) return;
+                var rect = progressBar.getBoundingClientRect();
+                audio.currentTime = ((e.clientX - rect.left) / rect.width) * audio.duration;
+            });
+
+            function fmtTime(s) {
+                if (!s || isNaN(s)) return '00:00';
+                var m = Math.floor(s / 60), sec = Math.floor(s % 60);
+                return (m < 10 ? '0' + m : m) + ':' + (sec < 10 ? '0' + sec : sec);
+            }
+
+            // ==================== 音量 ====================
+            audio.volume = 0.8;
+            volSlider.addEventListener('input', function () {
+                audio.volume = this.value / 100;
+                updateVolIcon();
+            });
+            function updateVolIcon() {
+                var v = audio.volume;
+                var ico = document.querySelector('.vol-icon');
+                if (v === 0) ico.innerText = '🔇';
+                else if (v < 0.3) ico.innerText = '🔈';
+                else if (v < 0.7) ico.innerText = '🔉';
+                else ico.innerText = '🔊';
+            }
+
+            // ==================== 播放列表渲染 ====================
+            function renderPlaylist() {
+                playlistEl.innerHTML = '';
+                if (playlist.length === 0) {
+                    playlistEmpty.style.display = 'block';
+                    trackCount.innerText = '';
+                } else {
+                    playlistEmpty.style.display = 'none';
+                    trackCount.innerText = '(' + playlist.length + ')';
+                }
+                playlist.forEach(function (t, i) {
+                    var li = document.createElement('li');
+                    li.className = 'pl-item';
+                    li.dataset.index = i;
+                    li.innerHTML =
+                        '<span class="pl-index">' + (i + 1) + '</span>' +
+                        '<span class="pl-name">' + esc(t.name) + '</span>' +
+                        '<span class="pl-artist">' + esc(t.artist || '') + '</span>' +
+                        '<span class="pl-badge" style="display:none;">下一首</span>' +
+                        '<span class="pl-menu-btn" data-index="' + i + '">⋯</span>';
+                    // 点击行播放
+                    li.addEventListener('click', function (e) {
+                        // 如果点的是菜单按钮，不触发播放
+                        if (e.target.classList.contains('pl-menu-btn')) return;
+                        playTrack(i);
+                    });
+                    // 菜单按钮
+                    li.querySelector('.pl-menu-btn').addEventListener('click', function (e) {
+                        e.stopPropagation();
+                        ctxTargetIndex = i;
+                        showCtxMenu(e);
+                    });
+                    playlistEl.appendChild(li);
+                });
+                highlightCurrent();
+            }
+
+            function highlightCurrent() {
+                var items = playlistEl.querySelectorAll('.pl-item');
+                items.forEach(function (it) { it.classList.remove('active'); });
+                if (currentIndex >= 0 && currentIndex < playlist.length) {
+                    var cur = playlistEl.querySelector('.pl-item[data-index="' + currentIndex + '"]');
+                    if (cur) cur.classList.add('active');
+                }
+            }
+
+            function updateTrackDisplay(track) {
+                var idx = playlist.indexOf(track);
+                if (idx < 0) return;
+                var item = playlistEl.querySelector('.pl-item[data-index="' + idx + '"]');
+                if (!item) return;
+                item.querySelector('.pl-name').innerText = track.name;
+                item.querySelector('.pl-artist').innerText = track.artist || '';
+                if (idx === currentIndex) {
+                    trackTitle.innerText = track.name;
+                    trackArtist.innerText = track.artist || '';
+                }
+            }
+
+            function esc(s) {
+                var d = document.createElement('div');
+                d.appendChild(document.createTextNode(s));
+                return d.innerHTML;
+            }
+
+            // ==================== 右键菜单 ====================
+            function showCtxMenu(e) {
+                var rect = e.target.getBoundingClientRect();
+                var menuW = 150;
+                var x = rect.left;
+                var y = rect.bottom + 4;
+
+                // 防止超出右边界
+                if (x + menuW > window.innerWidth) {
+                    x = window.innerWidth - menuW - 8;
+                }
+                // 防止超出下边界
+                if (y + 100 > window.innerHeight) {
+                    y = rect.top - 100;
+                }
+
+                ctxMenu.style.left = x + 'px';
+                ctxMenu.style.top = y + 'px';
+                ctxMenu.style.display = 'block';
+            }
+
+            function hideCtxMenu() {
+                ctxMenu.style.display = 'none';
+                ctxTargetIndex = -1;
+            }
+
+            document.addEventListener('click', function (e) {
+                if (!ctxMenu.contains(e.target)) {
+                    hideCtxMenu();
+                }
+            });
+
+            ctxMenu.querySelector('[data-action="play"]').addEventListener('click', function () {
+                if (ctxTargetIndex >= 0) {
+                    playTrack(ctxTargetIndex);
+                }
+                hideCtxMenu();
+            });
+
+            ctxMenu.querySelector('[data-action="next"]').addEventListener('click', function () {
+                if (ctxTargetIndex < 0) { hideCtxMenu(); return; }
+                moveToNext(ctxTargetIndex);
+                hideCtxMenu();
+            });
+
+            ctxMenu.querySelector('[data-action="remove"]').addEventListener('click', function () {
+                if (ctxTargetIndex < 0) { hideCtxMenu(); return; }
+                removeTrack(ctxTargetIndex);
+                hideCtxMenu();
+            });
+
+            // ==================== 批量操作 ====================
+            function moveToNext(fromIndex) {
+                if (fromIndex < 0 || fromIndex >= playlist.length) return;
+                if (currentIndex === -1) {
+                    // 没有在播放，移到开头
+                    var t = playlist.splice(fromIndex, 1)[0];
+                    playlist.unshift(t);
+                    renderPlaylist();
+
+                    return;
+                }
+                if (fromIndex === currentIndex) return;
+
+                var track = playlist.splice(fromIndex, 1)[0];
+
+                // 如果在当前播放之前删除了元素，currentIndex 需要减 1
+                if (fromIndex < currentIndex) {
+                    currentIndex--;
+                }
+
+                var insertAt = currentIndex + 1;
+                playlist.splice(insertAt, 0, track);
+
+                renderPlaylist();
+
+            }
+
+            async function removeTrack(index) {
+                if (index < 0 || index >= playlist.length) return;
+                var track = playlist[index];
+
+                // 默认音乐不允许删除
+                if (track.isDefault) {
+                    alert('默认音乐不可删除');
+                    return;
+                }
+
+                try {
+                    await api('/api/tracks/' + track.id, { method: 'DELETE' });
+                } catch (err) {
+                    alert(err.message);
+                    return;
+                }
+                index = playlist.indexOf(track);
+                if (index < 0) return;
+                playlist.splice(index, 1);
+
+                if (playlist.length === 0) {
+                    currentIndex = -1;
+                    audio.src = '';
+                    audio.load();
+                    trackTitle.innerText = '未在播放';
+                    trackArtist.innerText = '';
+                    showCover(null);
+                    curTimeEl.innerText = '00:00';
+                    durTimeEl.innerText = '00:00';
+                    progressFill.style.width = '0%';
+                } else if (index === currentIndex) {
+                    var next = index < playlist.length ? index : 0;
+                    playTrack(next);
+                } else if (index < currentIndex) {
+                    currentIndex--;
+                }
+
+                renderPlaylist();
+
+            }
+
+            // ==================== 导入音乐 ====================
+            function addFiles(files) {
+                var failures = [];
+                var uploads = [];
+                var total = 0;
+
+                Array.prototype.forEach.call(files, function (file) {
+                    if (!file.type.startsWith('audio/') &&
+                        !file.name.match(/\.(mp3|flac|wav|ogg|aac|m4a|wma)$/i)) return;
+
+                    total++;
+                    var formData = new FormData();
+                    formData.append('audio', file);
+                    formData.append('name', file.name.replace(/\.[^.]+$/, ''));
+
+                    // 尝试提取封面
+                    var uploadPromise = extractCoverFromFile(file).then(function (coverInfo) {
+                        if (coverInfo && coverInfo.data.byteLength <= 10 * 1024 * 1024 &&
+                            /^image\/(jpe?g|png|webp|gif)$/i.test(coverInfo.format)) {
+                            var coverBlob = new Blob([coverInfo.data], { type: coverInfo.format });
+                            formData.append('cover', coverBlob, 'cover.' + coverInfo.format.split('/')[1]);
+                        }
+                    }).then(function () {
+                        return api('/api/tracks/upload', {
+                            method: 'POST',
+                            body: formData,
+                        });
+                    }).then(function (data) {
+                        if (data.success && data.track) {
+                            var t = data.track;
+                            t.isDefault = false;
+                            playlist.push(t);
+                            renderPlaylist();
+
+                            if (currentIndex === -1) playTrack(playlist.indexOf(t));
+                        }
+                    }).catch(function (err) {
+                        failures.push(file.name + '：' + err.message);
+                    });
+
+                    uploads.push(uploadPromise);
+                });
+
+                if (total === 0) return;
+                trackArtist.innerText = '上传中 (' + total + ' 个文件)...';
+
+                Promise.all(uploads).then(function () {
+                    trackArtist.innerText = failures.length ? failures.join('；') : '';
+                });
+            }
+
+            function extractCoverFromFile(file) {
+                return new Promise(function (resolve) {
+                    if (typeof jsmediatags === 'undefined') { resolve(null); return; }
+                    jsmediatags.read(file, {
+                        onSuccess: function (tag) {
+                            if (tag.tags.picture) {
+                                var pic = tag.tags.picture;
+                                resolve({ data: new Uint8Array(pic.data).buffer, format: pic.format });
+                            } else {
+                                resolve(null);
+                            }
+                        },
+                        onError: function () { resolve(null); }
+                    });
+                });
+            }
+
+            // ==================== 退出登录 ====================
+            document.getElementById('logoutBtn').addEventListener('click', async function (e) {
+                e.preventDefault();
+                if (!confirm('确定要退出登录吗？')) return;
+                try {
+                    await api('/api/logout', { method: 'POST' });
+                    audio.pause();
+                    currentIndex = -1;
+                    sessionStorage.removeItem('lastPlayIndex');
+                    sessionStorage.removeItem('lastPlayTime');
+                    location.replace('/');
+                } catch (err) { alert(err.message); }
+            });
+
+            // ==================== 事件绑定 ====================
+            btnPlay.addEventListener('click', togglePlay);
+            document.getElementById('btnPrev').addEventListener('click', playPrev);
+            document.getElementById('btnNext').addEventListener('click', playNext);
+            btnMode.addEventListener('click', cyclePlayMode);
+            document.getElementById('btnAdd').addEventListener('click', function () { fileInput.click(); });
+            fileInput.addEventListener('change', function () {
+                if (this.files.length > 0) { addFiles(this.files); this.value = ''; }
+            });
+
+            audio.addEventListener('timeupdate', updateProgress);
+            audio.addEventListener('loadedmetadata', function () {
+                durTimeEl.innerText = fmtTime(audio.duration);
+                updateProgress();
+                // 加载成功，恢复歌曲名
+                if (currentIndex >= 0) {
+                    trackTitle.innerText = playlist[currentIndex].name;
+                }
+            });
+            audio.addEventListener('ended', function () { playNext(); });
+            audio.addEventListener('play', function () {
+                isPlaying = true;
+                btnPlay.innerText = '⏸';
+                highlightCurrent();
+                saveCurrentPos();
+                // 清除可能存在的提示文字
+                if (currentIndex >= 0) {
+                    trackArtist.innerText = playlist[currentIndex].artist || '';
+                }
+            });
+            audio.addEventListener('pause', function () {
+                isPlaying = false;
+                btnPlay.innerText = '▶';
+                saveCurrentPos();
+            });
+            audio.addEventListener('error', function () {
+                isPlaying = false;
+                btnPlay.innerText = '▶';
+                var err = audio.error;
+                var code = err ? err.code : 0;
+
+                // 默认音乐直接 URL 播放失败 → 尝试用 blob 方式加载
+                if (currentIndex >= 0 && (code === 3 || code === 4)) {
+                    var t = playlist[currentIndex];
+                    if (t.isDefault && !blobCache[t.id]) {
+                        retryWithBlob(t);
+                        return;
+                    }
+                }
+
+                var msg = '播放出错';
+                switch (code) {
+                    case 1: msg = '播放被中断'; break;
+                    case 2: msg = '网络错误，文件加载失败'; break;
+                    case 3: msg = '解码失败，格式可能不支持'; break;
+                    case 4: msg = '文件未找到或格式不支持'; break;
+                }
+                trackArtist.innerText = msg;
+            });
+
+            const lastIndex = Number(sessionStorage.getItem('lastPlayIndex') ?? -1);
+            const lastTime = Number(sessionStorage.getItem('lastPlayTime'));
+            if (playlist[lastIndex]) {
+                audio.addEventListener('loadedmetadata', () => {
+                    if (currentIndex === lastIndex && lastTime > 0) audio.currentTime = lastTime;
+                }, { once: true });
+                playTrack(lastIndex);
+            }
+
+            // 定时保存播放位置
+            setInterval(saveCurrentPos, 5000);
+
+            // 页面关闭前保存
+            window.addEventListener('beforeunload', saveCurrentPos);
+
+            // ==================== 键盘快捷键 ====================
+            document.addEventListener('keydown', function (e) {
+                if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
+                switch (e.code) {
+                    case 'Space':
+                        e.preventDefault();
+                        togglePlay();
+                        break;
+                    case 'ArrowLeft':
+                        e.preventDefault();
+                        audio.currentTime = Math.max(0, audio.currentTime - 5);
+                        break;
+                    case 'ArrowRight':
+                        e.preventDefault();
+                        audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 5);
+                        break;
+                    case 'ArrowUp':
+                        e.preventDefault();
+                        audio.volume = Math.min(1, audio.volume + 0.05);
+                        volSlider.value = audio.volume * 100;
+                        updateVolIcon();
+                        break;
+                    case 'ArrowDown':
+                        e.preventDefault();
+                        audio.volume = Math.max(0, audio.volume - 0.05);
+                        volSlider.value = audio.volume * 100;
+                        updateVolIcon();
+                        break;
+                }
+            });
+
+            updateVolIcon();
+
+            // ==================== 聊天室 ====================
+            var chatBody = document.getElementById('chatBody');
+            var chatMsgs = document.getElementById('chatMsgs');
+            var chatInput = document.getElementById('chatInput');
+            var chatToggle = document.getElementById('chatToggle');
+            var lastMsgId = 0;
+            var chatOpen = true;
+
+            // 展开/折叠
+            document.getElementById('chatHeader').addEventListener('click', function () {
+                chatOpen = !chatOpen;
+                chatBody.style.display = chatOpen ? 'flex' : 'none';
+                chatToggle.innerText = chatOpen ? '▼' : '▲';
+            });
+
+            // 渲染消息列表
+            function renderMessages(msgs) {
+                chatInput.placeholder = '输入消息...';
+                if (msgs.length === 0) return;
+
+                // 移除空状态提示
+                var empty = chatMsgs.querySelector('.chat-empty');
+                if (empty) empty.remove();
+
+                msgs.forEach(function (m) {
+                    if (m.id <= lastMsgId) return;
+                    lastMsgId = Math.max(lastMsgId, m.id);
+
+                    var div = document.createElement('div');
+                    div.className = 'chat-msg';
+                    div.innerHTML =
+                        '<span class="chat-user">' + escHTML(m.username) + '</span>' +
+                        '<span class="chat-text">' + escHTML(m.text) + '</span>' +
+                        '<span class="chat-time">' + escHTML(m.time) + '</span>';
+                    chatMsgs.appendChild(div);
+                });
+
+                // 滚动到底部
+                chatMsgs.scrollTop = chatMsgs.scrollHeight;
+            }
+
+            function escHTML(s) {
+                var d = document.createElement('div');
+                d.appendChild(document.createTextNode(s));
+                return d.innerHTML;
+            }
+
+            function fetchMessages() {
+                api('/api/messages?since=' + lastMsgId)
+                    .then(data => renderMessages(data.messages))
+                    .catch(() => { chatInput.placeholder = '正在重新连接…'; });
+            }
+
+            async function sendMessage() {
+                const text = chatInput.value.trim();
+                if (!text || chatInput.disabled) return;
+                chatInput.disabled = true;
+                try {
+                    await api('/api/messages', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ text })
+                    });
+                    chatInput.value = '';
+                    fetchMessages();
+                } catch (err) {
+                    alert('消息未发送：' + err.message);
+                } finally {
+                    chatInput.disabled = false;
+                    chatInput.focus();
+                }
+            }
+
+            document.getElementById('chatSendBtn').addEventListener('click', sendMessage);
+            chatInput.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') { e.preventDefault(); sendMessage(); }
+            });
+
+            // 初始拉取 + 定时轮询（2 秒）
+            fetchMessages();
+            setInterval(fetchMessages, 2000);
+
+            // ==================== 面板拖拽缩放 ====================
+            var handles = document.querySelectorAll('.resize-handle');
+            var dragState = null; // { handle, startX, leftW, playerW, chatW }
+
+            function getPanelWidths() {
+                return {
+                    left: parseInt(getComputedStyle(leftPanel).width),
+                    player: parseInt(getComputedStyle(playerRight).width),
+                    chat: parseInt(getComputedStyle(chatPanel).width),
+                };
+            }
+
+            handles.forEach(function (h) {
+                h.addEventListener('mousedown', function (e) {
+                    e.preventDefault();
+                    var w = getPanelWidths();
+                    dragState = {
+                        handle: h,
+                        startX: e.clientX,
+                        leftW: w.left,
+                        playerW: w.player,
+                        chatW: w.chat,
+                    };
+                    h.classList.add('active');
+                    document.body.style.cursor = 'col-resize';
+                    document.body.style.userSelect = 'none';
+                });
+            });
+
+            document.addEventListener('mousemove', function (e) {
+                if (!dragState) return;
+                var dx = e.clientX - dragState.startX;
+                var panel = dragState.handle.dataset.panel;
+
+                if (panel === 'left') {
+                    // 拖拽左侧分隔条：调整 left 和 player
+                    var newLeft = dragState.leftW + dx;
+                    var newPlayer = dragState.playerW - dx;
+                    if (newLeft < 15 * 10) newLeft = 150;     // 最小 150px
+                    if (newLeft > 40 * 10) newLeft = 400;     // 最大 400px
+                    leftPanel.style.width = newLeft + 'px';
+                    playerRight.style.width = 'auto';           // 保持 flex
+                } else if (panel === 'chat') {
+                    // 拖拽右侧分隔条：调整 chat
+                    var newChat = dragState.chatW - dx;
+                    if (newChat < 22 * 10) newChat = 220;      // 最小 220px
+                    if (newChat > 45 * 10) newChat = 450;      // 最大 450px
+                    chatPanel.style.width = newChat + 'px';
+                }
+            });
+
+            document.addEventListener('mouseup', function () {
+                if (!dragState) return;
+                dragState.handle.classList.remove('active');
+                document.body.style.cursor = '';
+                document.body.style.userSelect = '';
+                dragState = null;
+            });
+
+            // 触摸支持
+            handles.forEach(function (h) {
+                h.addEventListener('touchstart', function (e) {
+                    var t = e.touches[0];
+                    var w = getPanelWidths();
+                    dragState = {
+                        handle: h,
+                        startX: t.clientX,
+                        leftW: w.left,
+                        playerW: w.player,
+                        chatW: w.chat,
+                    };
+                    h.classList.add('active');
+                });
+            });
+
+            document.addEventListener('touchmove', function (e) {
+                if (!dragState) return;
+                var dx = e.touches[0].clientX - dragState.startX;
+                var panel = dragState.handle.dataset.panel;
+
+                if (panel === 'left') {
+                    var newLeft = Math.max(150, Math.min(400, dragState.leftW + dx));
+                    leftPanel.style.width = newLeft + 'px';
+                    playerRight.style.width = 'auto';
+                } else if (panel === 'chat') {
+                    var newChat = Math.max(220, Math.min(450, dragState.chatW - dx));
+                    chatPanel.style.width = newChat + 'px';
+                }
+            });
+
+            document.addEventListener('touchend', function () {
+                if (!dragState) return;
+                dragState.handle.classList.remove('active');
+                dragState = null;
+            });
+        })();
+    </script>
+</body>
+
+</html>

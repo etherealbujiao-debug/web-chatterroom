@@ -1,0 +1,22 @@
+{
+  "name": "music-player",
+  "version": "1.0.0",
+  "description": "音乐播放器 + 用户注册登录系统",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js --local",
+    "start:local": "node server.js --local",
+    "start:production": "node server.js --production",
+    "test": "node --test test/*.test.js",
+    "build": "node build.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.0",
+    "express": "^4.21.0",
+    "jsmediatags": "^3.9.7",
+    "multer": "^2.5.0",
+    "mysql2": "^3.11.0",
+    "nodemailer": "^10.6.7"
+  }
+}
